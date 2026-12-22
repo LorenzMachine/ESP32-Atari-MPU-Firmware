@@ -1,0 +1,11 @@
+LMW-Regular.ttf - the LMW typeface
+Copyright (c) 2026 LMW. All rights reserved.
+
+This font is not covered by the GNU General Public License that applies to the
+software around it. It is included only so that LMW software (the Pinball
+Remote app and the SD card converter) displays correctly. You may not copy,
+modify, sell or redistribute the font on its own, or use it in other products,
+without written permission from LMW.
+
+If you fork this software, replace the font with one you have the right to use.
+"LMW" and the LMW logo are trademarks of LMW.

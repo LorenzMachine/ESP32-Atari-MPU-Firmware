@@ -1,0 +1,13 @@
+# Build output (attach the .bin to a GitHub Release instead)
+build/
+*.elf
+*.map
+*.bin
+
+# Python
+__pycache__/
+*.pyc
+
+# Sounds: owners add their own
+*.wav
+*.mp3

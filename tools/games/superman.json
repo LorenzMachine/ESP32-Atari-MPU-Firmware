@@ -1,0 +1,28 @@
+{
+  "id": "superman",
+  "name": "Superman (Atari, 1979)",
+  "profiles": [
+    {"folder": 1, "name": "Sound profile 1", "mode": "Mode 1"},
+    {"folder": 2, "name": "Sound profile 2", "mode": "Mode 2", "note": "The board can't play this profile until its firmware has Mode 2 switched on."},
+    {"folder": 3, "name": "Sound profile 3", "mode": "Mode 3", "note": "The board can't play this profile until its firmware has Mode 3 switched on."}
+  ],
+  "events": [
+    {"file": 1,  "group": "Songs", "name": "Attract", "hint": "At power-up, then every few minutes between games"},
+    {"file": 2,  "group": "Songs", "name": "Game song 1", "hint": "Songs 1-5 play in order, then start again"},
+    {"file": 3,  "group": "Songs", "name": "Game song 2"},
+    {"file": 4,  "group": "Songs", "name": "Game song 3"},
+    {"file": 5,  "group": "Songs", "name": "Game song 4"},
+    {"file": 6,  "group": "Songs", "name": "Game song 5"},
+    {"file": 7,  "group": "Songs", "name": "Game over", "hint": "Once, after the game ends"},
+    {"file": 10, "group": "Sound effects", "name": "Game start"},
+    {"file": 11, "group": "Sound effects", "name": "SUPERMAN complete", "hint": "All eight letters made"},
+    {"file": 12, "group": "Sound effects", "name": "Extra ball", "hint": "Extra ball awarded"},
+    {"file": 13, "group": "Sound effects", "name": "Special"},
+    {"file": 14, "group": "Sound effects", "name": "Replay"},
+    {"file": 15, "group": "Sound effects", "name": "New high score"},
+    {"file": 16, "group": "Sound effects", "name": "Tilt"},
+    {"file": 17, "group": "Sound effects", "name": "Drop targets complete", "hint": "All five drop targets down"},
+    {"file": 18, "group": "Sound effects", "name": "Shoot again", "hint": "Extra ball being played"},
+    {"file": 19, "group": "Sound effects", "name": "Match", "hint": "Match won"}
+  ]
+}
