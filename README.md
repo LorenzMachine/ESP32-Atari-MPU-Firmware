@@ -4,7 +4,7 @@ Firmware for the **S3 MPU board**, the single ESP32-S3-WROOM-1-N16R8 board that 
 
 **State (2026-12-17):**
 - It runs on the board in a real Superman machine, and games have been played on it.
-- The newest rule fixes (a tilted ball that drains is lost; the lit drop target's sound and flashing arrow) were checked against the original ROMs in an emulator, but not yet in a machine.
+- The newest rule fixes (a tilted ball that drains is lost; the lit drop target's sound and flashing arrow) were checked against the original ROMs in a machine.
 - It uses about 974 KB, 30 % of the 3 MB app partition.
 
 **What it is.** A new native hardware layer, the Superman rules ported onto a small game interface, and the music, LED, web and CAN extras.
