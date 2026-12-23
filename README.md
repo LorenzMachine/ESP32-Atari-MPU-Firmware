@@ -1,6 +1,6 @@
-# S3 MPU firmware: Superman
+# ESP32 Atari MPU firmware: Superman
 
-Firmware for the **S3 MPU board**, the single ESP32-S3-WROOM-1-N16R8 board that replaces the Atari Gen 2 CPU board in Superman (1979). The sketch is in `Superman_S3MPU/`.
+Firmware for the **ESP32 Atari MPU board** by Lorenz Machine Works, a single ESP32-S3-WROOM-1-N16R8 board that replaces the Atari Gen 2 CPU board in Superman (1979). The sketch is in `Superman_S3MPU/`: "S3 MPU" is the project's working name, and the code, file names and version numbers still use it.
 
 **State (2026-12-17):**
 - It runs on the board in a real Superman machine, and games have been played on it.
