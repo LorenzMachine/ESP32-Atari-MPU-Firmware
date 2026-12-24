@@ -17,6 +17,9 @@
     Released under the GNU General Public License v3.
  **************************************************************************/
 
+#include "Game.h"
+#if GAME == GAME_SUPERMAN
+
 #include <Arduino.h>
 #include "../machine/Machine.h"
 #include "Superman.h"
@@ -459,6 +462,54 @@ void SetExtraBalls(boolean on) { SetOptionBits(1, DIP1_EXTRA_BALL_MASK, on ? 0x0
 void SetMatch(boolean on) { SetOptionBits(0, DIP0_MATCH_OFF, on ? 0 : DIP0_MATCH_OFF); }
 void SetHighScoreToDate(boolean on) { SetOptionBits(2, DIP2_HSTD_OFF, on ? 0 : DIP2_HSTD_OFF); }
 
+// The settings below have no SW4 position. They return false if the value
+// isn't one the original option switches had.
+void CoinsToCredits(byte setting, byte &coins, byte &credits);
+
+boolean SetMaxCredits(int credits) {                    // 5-40 in fives
+  if (credits < 5 || credits > 40 || credits % 5) return false;
+  SetOptionBits(0, DIP0_MAX_CREDITS_MASK, credits / 5 - 1);
+  return true;
+}
+
+const char *const SpecialNames[4] = { "REPLAY", "EXTRABALL", "50000", "60000" };
+const byte SpecialBits[4] = { 0x00, 0x10, 0x40, 0x50 };
+
+boolean SetSpecial(const char *name) {
+  for (byte count = 0; count < 4; count++) {
+    if (strcmp(name, SpecialNames[count])) continue;
+    SetOptionBits(0, DIP0_SPECIAL_MASK, SpecialBits[count]);
+    return true;
+  }
+  return false;
+}
+
+const char *SpecialName() {
+  byte bits = machine::optionBank(0) & DIP0_SPECIAL_MASK;
+  for (byte count = 1; count < 4; count++) if (bits == SpecialBits[count]) return SpecialNames[count];
+  return SpecialNames[0];
+}
+
+boolean SetCoinage(boolean rightChute, const char *text) {   // "coins/credits"
+  int wantCoins, wantCredits;
+  if (sscanf(text, "%d/%d", &wantCoins, &wantCredits) != 2) return false;
+  for (byte setting = 0; setting <= 0x16; setting++) {
+    byte coins, credits;
+    CoinsToCredits(setting, coins, credits);
+    if (coins != wantCoins || credits != wantCredits) continue;
+    if (rightChute) SetOptionBits(3, DIP3_COINAGE_MASK, setting);
+    else SetOptionBits(2, DIP2_COINAGE_MASK, setting);
+    return true;
+  }
+  return false;
+}
+
+boolean SetHighScoreReplays(int replays) {
+  if (replays < 1 || replays > 3) return false;
+  SetOptionBits(3, DIP3_HSTD_REPLAYS_MASK, replays == 1 ? 0xC0 : replays == 3 ? 0x80 : 0x00);
+  return true;
+}
+
 void ResetHighScore() {
   HighScore = 0;
   machine::writeU32(EEPROM_HIGH_SCORE, 0);
@@ -466,10 +517,19 @@ void ResetHighScore() {
 
 void PrintSettings(Print &out) {
   byte dip0 = machine::optionBank(0);
-  out.printf("SETTINGS FREEPLAY %d BALLS %d EXTRABALL %d MATCH %d HSTD %d BRIGHT %u\n",
+  byte dip3 = machine::optionBank(3);
+  byte coinsLeft, creditsLeft, coinsRight, creditsRight;
+  CoinsToCredits(machine::optionBank(2) & DIP2_COINAGE_MASK, coinsLeft, creditsLeft);
+  CoinsToCredits(dip3 & DIP3_COINAGE_MASK, coinsRight, creditsRight);
+  out.printf("SETTINGS FREEPLAY %d BALLS %d EXTRABALL %d MATCH %d HSTD %d BRIGHT %u"
+             " MAXCREDITS %d SPECIAL %s SUPERMAN %s COINLEFT %u/%u COINRIGHT %u/%u HSREPLAYS %d\n",
              (dip0 & DIP0_FREE_PLAY) ? 1 : 0, (dip0 & DIP0_FIVE_BALLS) ? 5 : 3,
              (machine::optionBank(1) & DIP1_EXTRA_BALL_MASK) ? 0 : 1, (dip0 & DIP0_MATCH_OFF) ? 0 : 1,
-             (machine::optionBank(2) & DIP2_HSTD_OFF) ? 0 : 1, machine::brightness());
+             (machine::optionBank(2) & DIP2_HSTD_OFF) ? 0 : 1, machine::brightness(),
+             ((dip0 & DIP0_MAX_CREDITS_MASK) + 1) * 5, SpecialName(),
+             (machine::optionBank(1) & DIP1_SUPERMAN_30K) ? "30000" : "50000",
+             coinsLeft, creditsLeft, coinsRight, creditsRight,
+             (dip3 & DIP3_HSTD_REPLAYS_MASK) == 0xC0 ? 1 : (dip3 & DIP3_HSTD_REPLAYS_MASK) == 0x80 ? 3 : 2);
 }
 
 void OptionMessage(const char *text) {
@@ -507,7 +567,7 @@ boolean HandleSettingCommand(const char *cmd, const char *arg1, const char *arg2
   }
   if (strcmp(cmd, "SET")) return false;
   if (!arg1 || !arg2) {
-    out.println(F("ERR SET FREEPLAY|BALLS|EXTRABALL|MATCH|HSTD|BRIGHT value"));
+    out.println(F("ERR SET FREEPLAY|BALLS|EXTRABALL|MATCH|HSTD|BRIGHT|MAXCREDITS|SPECIAL|SUPERMAN|COINLEFT|COINRIGHT|HSREPLAYS value"));
     return true;
   }
   int value = atoi(arg2);
@@ -517,6 +577,12 @@ boolean HandleSettingCommand(const char *cmd, const char *arg1, const char *arg2
   else if (!strcmp(arg1, "MATCH")) SetMatch(value != 0);
   else if (!strcmp(arg1, "HSTD")) SetHighScoreToDate(value != 0);
   else if (!strcmp(arg1, "BRIGHT")) machine::setBrightness((uint8_t)constrain(value, 0, 100));
+  else if (!strcmp(arg1, "MAXCREDITS") && SetMaxCredits(value)) {}
+  else if (!strcmp(arg1, "SPECIAL") && SetSpecial(arg2)) {}
+  else if (!strcmp(arg1, "SUPERMAN") && (value == 30000 || value == 50000)) SetOptionBits(1, DIP1_SUPERMAN_30K, value == 30000 ? DIP1_SUPERMAN_30K : 0);
+  else if (!strcmp(arg1, "COINLEFT") && SetCoinage(false, arg2)) {}
+  else if (!strcmp(arg1, "COINRIGHT") && SetCoinage(true, arg2)) {}
+  else if (!strcmp(arg1, "HSREPLAYS") && SetHighScoreReplays(value)) {}
   else {
     out.println(F("ERR SETTING"));
     return true;
@@ -1497,6 +1563,10 @@ int RunSelfTest(int curState, boolean curStateChanged) {
       RESETHS          high score to date -> 0 (any state)
       SETTINGS         -> SETTINGS FREEPLAY <0|1> BALLS <3|5> EXTRABALL <0|1>
                           MATCH <0|1> HSTD <0|1> BRIGHT <5-85> (any state)
+                          MAXCREDITS <5-40> SPECIAL <REPLAY|EXTRABALL|
+                          50000|60000> SUPERMAN <30000|50000>
+                          COINLEFT <coins/credits>
+                          COINRIGHT <coins/credits> HSREPLAYS <1-3>
       SET <name> <value>  change one of those (any state; game settings
                           apply from the next game, BRIGHT at once)
       CLEARAUDITS      audit counters -> 0 (credits, replay levels and
@@ -1780,3 +1850,7 @@ void Superman_Command(char *line, Print &out) {
 bool Superman_GameRunning() {
   return MachineState >= 0 && MachineState != MACHINE_STATE_ATTRACT && MachineState != MACHINE_STATE_REMOTE_TEST;
 }
+
+void Superman_PlaySound(uint8_t number) { PlaySound(number); }
+
+#endif  // GAME == GAME_SUPERMAN

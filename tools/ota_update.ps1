@@ -1,15 +1,17 @@
 # Builds the S3 MPU firmware and installs it over Wi-Fi (no USB cable).
 #
-#   .\ota_update.ps1 -Board superman-ab12.local      (or the board's IP address)
+#   .\ota_update.ps1 -Board lmw-mpu-ab12.local      (or the board's IP address)
 #   .\ota_update.ps1 -Board 192.168.1.50 -NoBuild    (send the last build again)
+#   .\ota_update.ps1 -Board lmw-mpu-ab12.local -Game Hercules    (default: Superman)
 #
 # The board must be on your home Wi-Fi (Settings > Home Wi-Fi on the phone
-# page), or this PC must be joined to the board's own Superman-XXXX hotspot
+# page), or this PC must be joined to the board's own LMW-MPU-XXXX hotspot
 # (then use -Board 192.168.4.1). The machine must be in attract mode: the
 # board refuses an update during a game. Coils are switched off during the
 # update and the board restarts when it is done.
 param(
     [Parameter(Mandatory = $true)][string]$Board,
+    [ValidateSet('Superman', 'Hercules')][string]$Game = 'Superman',
     [switch]$NoBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -22,14 +24,15 @@ $cli = @('D:\software\Arduino IDE 2', 'C:\Program Files\Arduino IDE', (Join-Path
 if (-not $cli -and -not $NoBuild) { throw 'arduino-cli.exe not found: add your Arduino IDE folder to the list in this script' }
 
 $sketch = Join-Path $PSScriptRoot '..\Superman_S3MPU' | Resolve-Path
-$out    = Join-Path $PSScriptRoot '..\build'
+$gameId = @{ Superman = 1; Hercules = 2 }[$Game]     # GAME in src/game/Game.h
+$out    = Join-Path $PSScriptRoot $(if ($gameId -eq 1) { '..\build' } else { "..\build\$($Game.ToLower())" })
 $fqbn   = 'esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,CDCOnBoot=cdc,USBMode=hwcdc'
 $neo    = Join-Path $env:USERPROFILE 'Documents\Arduino\libraries\Adafruit_NeoPixel'
 $bin    = Join-Path $out 'Superman_S3MPU.ino.bin'
 
 if (-not $NoBuild) {
-    Write-Host 'Building...'
-    & $cli compile --fqbn $fqbn --library $neo --output-dir $out $sketch
+    Write-Host "Building $Game..."
+    & $cli compile --fqbn $fqbn --library $neo --build-property "compiler.cpp.extra_flags=-DGAME=$gameId" --output-dir $out $sketch
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 }
 if (-not (Test-Path $bin)) { throw "No firmware file at $bin (build first)" }

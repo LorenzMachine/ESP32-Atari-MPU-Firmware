@@ -1,0 +1,213 @@
+#config_version=6
+# Atari Superman (1979) on the ESP32 Atari MPU board in MPF mode.
+# A starting point for your own rules: every switch, lamp, coil and display
+# is defined, thumpers and slingshots work, and one simple game mode scores.
+#
+# Set the port below, then run "mpf" in this folder. See ../../MPF.md.
+
+hardware:
+  platform: lisy
+
+lisy:
+  connection: serial
+  port: COM7              # Windows: COMx. Linux / Raspberry Pi: /dev/ttyACM0
+  baud: 115200            # needed by MPF, ignored by the USB port
+  disable_dtr: false      # keep this: MPF's default can hold the ESP32-S3 in reset
+
+game:
+  balls_per_game: 3
+
+modes:
+  - base
+  - tilt
+
+playfields:
+  playfield:
+    default_source_device: bd_outhole
+    tags: default
+
+machine:
+  balls_installed: 1
+  min_balls: 1
+
+# ---------------------------------------------------------------------------
+# Switches: number = the self-test number on the coin door label
+# ---------------------------------------------------------------------------
+switches:
+  s_coin_door_test: {number: 0}
+  s_outhole: {number: 1}
+  s_start: {number: 2, tags: start}
+  s_coin_right: {number: 3}
+  s_coin_left: {number: 4}
+  s_drop_target_1: {number: 9, tags: playfield_active}
+  s_drop_target_2: {number: 10, tags: playfield_active}
+  s_drop_target_3: {number: 11, tags: playfield_active}
+  s_drop_target_4: {number: 12, tags: playfield_active}
+  s_drop_target_5: {number: 13, tags: playfield_active}
+  s_top_lane_1: {number: 16, tags: playfield_active}
+  s_top_lane_2: {number: 17, tags: playfield_active}
+  s_top_lane_3: {number: 18, tags: playfield_active}
+  s_top_lane_4: {number: 19, tags: playfield_active}
+  s_50_point: {number: 20, tags: playfield_active}
+  s_n_lane: {number: 27, tags: playfield_active}
+  s_a_lane: {number: 28, tags: playfield_active}
+  s_m_lane: {number: 29, tags: playfield_active}
+  s_s_target: {number: 32, tags: playfield_active}
+  s_u_target: {number: 33, tags: playfield_active}
+  s_p_target: {number: 34, tags: playfield_active}
+  s_e_target: {number: 35, tags: playfield_active}
+  s_r_target: {number: 36, tags: playfield_active}
+  s_left_outlane: {number: 40, tags: playfield_active}
+  s_right_outlane: {number: 41, tags: playfield_active}
+  s_upper_left_rollover: {number: 42, tags: playfield_active}
+  s_eject_hole: {number: 43}
+  s_tilt: {number: 48, tags: tilt_warning}
+  s_center_lower_thumper: {number: 52}
+  s_lower_left_thumper: {number: 53}
+  s_center_right_thumper: {number: 56}
+  s_right_slingshot: {number: 57}
+  s_left_slingshot: {number: 58}
+  s_center_left_thumper: {number: 59}
+  s_left_spinner: {number: 60, tags: playfield_active}
+  s_right_spinner: {number: 61, tags: playfield_active}
+  s_board_test: {number: 64}          # TEST button on the MPU board
+
+# ---------------------------------------------------------------------------
+# Coils: 4-15 = the K numbers. They can only be pulsed, one at a time.
+# 16-22 are relay outputs that can be held on.
+# Pulse times are the original game's.
+# ---------------------------------------------------------------------------
+coils:
+  c_center_lower_thumper: {number: 4, default_pulse_ms: 26}
+  c_lower_left_thumper: {number: 5, default_pulse_ms: 26}
+  c_coin_counter_right: {number: 6, default_pulse_ms: 33}
+  c_coin_counter_left: {number: 7, default_pulse_ms: 33}
+  c_center_right_thumper: {number: 8, default_pulse_ms: 26}
+  c_right_slingshot: {number: 9, default_pulse_ms: 74}
+  c_left_slingshot: {number: 10, default_pulse_ms: 74}
+  c_center_left_thumper: {number: 11, default_pulse_ms: 26}
+  c_drop_target_reset: {number: 12, default_pulse_ms: 205}
+  c_eject_hole: {number: 13, default_pulse_ms: 82}
+  c_total_plays_counter: {number: 14, default_pulse_ms: 33}
+  c_outhole: {number: 15, default_pulse_ms: 81}
+  c_flipper_relay: {number: 16, allow_enable: true}
+  c_coin_lockout: {number: 17, allow_enable: true}     # on = coins accepted
+
+# The flipper buttons are wired straight to the flippers through this relay
+coil_player:
+  ball_started:
+    c_flipper_relay: enable
+  ball_will_end:
+    c_flipper_relay: disable
+  tilt:
+    c_flipper_relay: disable
+  slam_tilt:
+    c_flipper_relay: disable
+  ball_starting:
+    c_drop_target_reset: pulse
+
+# These fire on the board itself, without waiting for MPF
+autofire_coils:
+  ac_center_lower_thumper: {coil: c_center_lower_thumper, switch: s_center_lower_thumper}
+  ac_lower_left_thumper: {coil: c_lower_left_thumper, switch: s_lower_left_thumper}
+  ac_center_right_thumper: {coil: c_center_right_thumper, switch: s_center_right_thumper}
+  ac_center_left_thumper: {coil: c_center_left_thumper, switch: s_center_left_thumper}
+  ac_right_slingshot: {coil: c_right_slingshot, switch: s_right_slingshot}
+  ac_left_slingshot: {coil: c_left_slingshot, switch: s_left_slingshot}
+
+ball_devices:
+  bd_outhole:
+    ball_switches: s_outhole
+    eject_coil: c_outhole
+    eject_timeouts: 3s
+    tags: trough, home, drain
+  bd_eject_hole:
+    ball_switches: s_eject_hole
+    eject_coil: c_eject_hole
+    eject_timeouts: 2s
+
+# ---------------------------------------------------------------------------
+# Lamps: number = the DS number. On/off only.
+# ---------------------------------------------------------------------------
+lights:
+  l_bonus_1k: {number: 0}
+  l_bonus_2k: {number: 1}
+  l_bonus_3k: {number: 2}
+  l_bonus_4k: {number: 3}
+  l_bonus_5k: {number: 4}
+  l_bonus_6k: {number: 5}
+  l_bonus_7k: {number: 6}
+  l_bonus_8k: {number: 7}
+  l_bonus_9k: {number: 8}
+  l_bonus_10k: {number: 9}
+  l_bonus_20k: {number: 10}
+  l_double_bonus: {number: 11}
+  l_triple_bonus: {number: 12}
+  l_upper_left_rollover: {number: 13}
+  l_shoot_again: {number: 15}
+  l_drop_arrow_1: {number: 16}
+  l_drop_arrow_2: {number: 17}
+  l_drop_arrow_3: {number: 18}
+  l_drop_arrow_4: {number: 19}
+  l_drop_arrow_5: {number: 20}
+  l_thumper_center_lower: {number: 21}
+  l_thumper_center_right: {number: 22}
+  l_thumper_center_left: {number: 23}
+  l_letter_s: {number: 24}
+  l_letter_u: {number: 25}
+  l_letter_p: {number: 26}
+  l_letter_e: {number: 27}
+  l_letter_r: {number: 28}
+  l_letter_m: {number: 29}
+  l_letter_a: {number: 30}
+  l_letter_n: {number: 31}
+  l_target_s: {number: 32}
+  l_target_u: {number: 33}
+  l_target_p: {number: 34}
+  l_target_e: {number: 35}
+  l_target_r: {number: 36}
+  l_lane_m: {number: 37}
+  l_lane_a: {number: 38}
+  l_lane_n: {number: 39}
+  l_top_lane_1: {number: 40}
+  l_top_lane_2: {number: 41}
+  l_top_lane_3: {number: 42}
+  l_top_lane_4: {number: 43}
+  l_left_outlane: {number: 44}
+  l_right_outlane: {number: 45}
+  l_left_spinner: {number: 46}
+  l_right_spinner: {number: 47}
+  l_eject_5k: {number: 48}
+  l_eject_10k: {number: 49}
+  l_eject_extra_ball: {number: 50}
+  l_eject_special: {number: 51}
+  l_high_score: {number: 54}
+  l_tilt: {number: 55}
+  l_match: {number: 60}
+  l_ball_in_play: {number: 62}
+  l_game_over: {number: 63}
+
+# ---------------------------------------------------------------------------
+# Displays: 0-3 = players 1-4, 4 = status (credits left, ball in play right)
+# update_method "stack" keeps the scores live; "replace" writes them only once.
+# ---------------------------------------------------------------------------
+segment_displays:
+  d_player_1: {number: 0, size: 6, update_method: stack}
+  d_player_2: {number: 1, size: 6, update_method: stack}
+  d_player_3: {number: 2, size: 6, update_method: stack}
+  d_player_4: {number: 3, size: 6, update_method: stack}
+  d_status: {number: 4, size: 6, update_method: stack}
+
+# ---------------------------------------------------------------------------
+# Sound: the original sounds are numbers 1-8 on track 1. WAV files on the
+# microSD card: track 1 = effects, track 2 = music.
+# ---------------------------------------------------------------------------
+hardware_sound_systems:
+  default:
+    label: BOARD
+
+light_player:
+  mode_attract_started:
+    l_game_over: on
+  mode_game_started:
+    l_ball_in_play: on

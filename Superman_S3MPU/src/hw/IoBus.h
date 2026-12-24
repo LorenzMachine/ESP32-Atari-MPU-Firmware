@@ -21,11 +21,13 @@ namespace io {
 
 constexpr uint8_t kTestButtonEvent = 0x7F;   // MPU ~TEST button (TP1)
 constexpr uint8_t kNoEvent = 0xFF;
+constexpr uint8_t kOpenedFlag = 0x80;        // switch number | this = it opened (reportOpens)
 
 struct AutoFire {        // a switch that fires its coil from the I/O task
   uint8_t sw;
   uint8_t coil;
   uint16_t ms;
+  uint16_t recycleMs;    // not again within this many ms of the last start (0 = no limit)
 };
 
 struct Stats {
@@ -49,6 +51,8 @@ void holdIoReset(bool hold);          // bench: stop the heartbeat on purpose
 // ---- switches (number = column * 8 + SD row, 0-63)
 uint8_t popSwitchEvent();             // next closure, kNoEvent if none
 void pushSwitchEvent(uint8_t sw);
+void clearSwitchEvents();
+void reportOpens(bool on);            // also queue openings of 0-63 (off at start: the game wants closures only)
 bool switchClosed(uint8_t sw);
 uint8_t switchColumn(uint8_t col);    // debounced, bit n = SD row n closed
 uint8_t rawColumn(uint8_t col);       // last raw read, original format (0 = closed;

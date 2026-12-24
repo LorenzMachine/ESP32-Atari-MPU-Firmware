@@ -2,11 +2,15 @@
     Superman_S3MPU.ino - Atari Superman (1979) on the S3 MPU board
     (single ESP32-S3-WROOM-1-N16R8 replacing the Atari Gen 2 CPU board).
 
+    Plays Superman (1979) or Hercules (1979): pick the game in
+    src/game/Game.h.
+
     Layers (see README.md):
       src/hw       io::      native hardware layer, I/O task on core 1
       src/machine  machine:: the game interface (+ settings store)
-      src/game     the Superman rules, music modes and LED ports
+      src/game     the game rules, music modes and LED ports
       src/audio    audio::   I2S synth + SD WAV voices, core 0
+      src/mpf      mpf::     Mission Pinball Framework mode (instead of src/game)
       src/net, src/can, src/console, src/bench
 
     Board: ESP32S3 Dev Module, Flash 16 MB, PSRAM OPI, USB CDC on boot,
@@ -17,14 +21,39 @@
 #include "src/machine/Machine.h"
 #include "src/hw/IoBus.h"
 #include "src/console/Console.h"
-#include "src/game/SupermanRules.h"
+#include "src/game/Game.h"
 #include "src/bench/BenchTest.h"
 #include "src/net/Net.h"
 #include "src/can/CanBus.h"
 #include "src/machine/Store.h"
+#include "src/mpf/MpfLink.h"
+#include "src/game/MusicModes.h"
+#include "soc/rtc_cntl_reg.h"
 
 static bool BenchMode = false;
 static bool OtaHold = false;
+
+// ------------------------------------------------------------------------
+// Machine mode (settings store 270): the built-in game (default) or MPF, where a PC
+// or Raspberry Pi runs the game over USB-C (src/mpf, MPF.md). Changed with
+// the command MPF 0|1 or on the web page; the board restarts into it.
+// ------------------------------------------------------------------------
+#define EE_MACHINE_MODE   270
+#define MACHINE_MODE_MPF  0x4D
+
+static bool MpfMode = false;
+static uint32_t RestartAt = 0;
+
+// Windows and MPF set the port's DTR/RTS lines in combinations the chip's
+// USB port takes as "reset". MPF mode ignores them; the price is that a USB
+// firmware upload then needs the BOOT and RESET buttons.
+static void SetUsbLineReset(bool allowed) {
+  if (allowed) REG_CLR_BIT(RTC_CNTL_USB_CONF_REG, RTC_CNTL_USB_RESET_DISABLE);
+  else REG_SET_BIT(RTC_CNTL_USB_CONF_REG, RTC_CNTL_USB_RESET_DISABLE);
+}
+
+// A game is being played, or MPF is running the machine
+static bool MachineBusy() { return MpfMode ? mpf::hostAlive() : Game_Running(); }
 
 // ------------------------------------------------------------------------
 // Wi-Fi settings (settings store 200-266, outside the game's areas)
@@ -113,16 +142,44 @@ static void HandleLine(char *line, Print &out) {
     machine::printStatus(out);
     net::printStatus(out);
     canbus::printStatus(out);
+    if (MpfMode) mpf::printStatus(out);
+    return;
+  }
+  if (!strncmp(line, "MPF", 3) && (line[3] == 0 || line[3] == ' ')) {
+    if (line[3] == 0) {
+      if (MpfMode) mpf::printStatus(out);
+      else out.println(F("MPF mode is off (MPF 1 turns it on)"));
+      return;
+    }
+    bool on = atoi(line + 4) != 0;
+    if (on != MpfMode) {
+      if (!MpfMode && Game_Running()) {
+        out.println(F("ERR GAME IN PROGRESS"));
+        return;
+      }
+      store::write(EE_MACHINE_MODE, on ? MACHINE_MODE_MPF : 0);
+      store::flushNow();
+      RestartAt = millis() + 500;                // from loop(), so the web page gets its reply
+    }
+    out.println(F("OK"));
+    return;
+  }
+  if (MpfMode && !strcmp(line, "STATE")) {
+    mpf::printState(out);
+    return;
+  }
+  if (MpfMode && !strcmp(line, "BENCH")) {
+    out.println(F("ERR MPF MODE"));
     return;
   }
   if (!strcmp(line, "BENCH")) {
-    if (Superman_GameRunning()) {
+    if (Game_Running()) {
       out.println(F("ERR GAME IN PROGRESS"));
       return;
     }
     if (!BenchMode) {
       char leave[] = "TEST 0";
-      Superman_Command(leave, out);              // leave remote test if in it
+      Game_Command(leave, out);              // leave remote test if in it
       BenchMode = true;
       bench::begin();
     }
@@ -130,7 +187,7 @@ static void HandleLine(char *line, Print &out) {
     return;
   }
   if (!strncmp(line, "WIFI", 4) && (line[4] == 0 || line[4] == ' ')) {
-    if (Superman_GameRunning()) {
+    if (Game_Running()) {
       out.println(F("ERR GAME IN PROGRESS"));
       return;
     }
@@ -203,42 +260,64 @@ static void HandleLine(char *line, Print &out) {
     ESP.restart();
   }
   if (BenchMode) bench::command(line, out);
-  else Superman_Command(line, out);
+  else if (MpfMode) out.println(F("ERR MPF MODE"));
+  else Game_Command(line, out);
 }
 
 static void GameEvent(const char *line) { console::event(line); }
 
 static char ModeLetter() {
   if (BenchMode) return 'B';
-  return Superman_GameRunning() ? 'G' : 'A';
+  if (MpfMode) return 'M';
+  return Game_Running() ? 'G' : 'A';
 }
 
 void setup() {
+  store::begin();
+  MpfMode = store::read(EE_MACHINE_MODE) == MACHINE_MODE_MPF;
+  SetUsbLineReset(!MpfMode);
+  if (MpfMode) {
+    // The USB driver drops bytes when its buffer is full, and MPF sends its
+    // whole set-up in one go
+    Serial.setRxBufferSize(8192);
+    Serial.setTxBufferSize(1024);
+    console::setUsbText(false);
+  }
   Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
   Serial.setTxTimeoutMs(0);          // never stall the game when no USB host reads
 #endif
   delay(300);
-  Serial.println(F("\nS3 MPU firmware"));
+  console::usb().println(F("\nS3 MPU firmware"));
 
   uint32_t init = machine::begin();
-  Serial.printf("Init 0x%lX\n", (unsigned long)init);
-  if (init & machine::kInitIoFailed) Serial.println(F("I/O layer did not start (timer, SPI or IORESET release)"));
-  if (init & machine::kInitAudioFailed) Serial.println(F("I2S audio did not start"));
-
   console::begin();
+  console::usb().printf("Init 0x%lX\n", (unsigned long)init);
+  if (init & machine::kInitIoFailed) console::usb().println(F("I/O layer did not start (timer, SPI or IORESET release)"));
+  if (init & machine::kInitAudioFailed) console::usb().println(F("I2S audio did not start"));
+
   console::setHandler(HandleLine);
   LoadWifiConfig();
   machine::setOptionHook(BoardOptionSwitch);
-  net::begin(Superman_GameRunning, WifiCfg);
-  if (!WifiCfg.enabled) Serial.println(F("Wi-Fi is off (SW4-6 is OFF; switch it ON to turn it on)"));
+  net::begin(MachineBusy, WifiCfg);
+  if (!WifiCfg.enabled) console::usb().println(F("Wi-Fi is off (SW4-6 is OFF; switch it ON to turn it on)"));
   canbus::begin(ModeLetter);
 
   BenchMode = bench::requestedAtPowerUp() || (init & machine::kInitIoFailed);
   if (BenchMode) {
+    if (MpfMode) {                               // bench mode is text on USB again
+      MpfMode = false;
+      SetUsbLineReset(true);
+      console::setUsbText(true);
+    }
     bench::begin();
+  } else if (MpfMode) {
+    Music_Begin();                               // only for the saved sound levels
+    mpf::begin(Serial, Game_PlaySound, kGameSounds);
+    Serial.setTxTimeoutMs(50);                   // replies must not be dropped
+    console::event("MPF mode: waiting for MPF on the USB port");
   } else {
-    Superman_Setup(GameEvent);
+    Game_Setup(GameEvent);
   }
   io::requireLoopAlive(true);
   enableLoopWDT();
@@ -249,8 +328,14 @@ void loop() {
   console::poll();
   if (!OtaHold) {
     if (BenchMode) bench::loop();
-    else Superman_Loop();
+    else if (MpfMode) mpf::poll(now);
+    else Game_Loop();
   }
   machine::update(now);
+  if (RestartAt && (int32_t)(now - RestartAt) >= 0) {
+    machine::disableCoils();
+    delay(10);
+    ESP.restart();
+  }
   WatchWifiResetButton(now);
 }

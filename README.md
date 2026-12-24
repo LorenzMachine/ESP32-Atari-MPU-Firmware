@@ -2,12 +2,16 @@
 
 Firmware for the **ESP32 Atari MPU board** by Lorenz Machine Works, a single ESP32-S3-WROOM-1-N16R8 board that replaces the Atari Gen 2 CPU board in Superman (1979). The sketch is in `Superman_S3MPU/`: "S3 MPU" is the project's working name, and the code, file names and version numbers still use it.
 
-**State (2026-12-17):**
-- It runs on the board in a real Superman machine, and games have been played on it.
-- The newest rule fixes (a tilted ball that drains is lost; the lit drop target's sound and flashing arrow) were checked against the original ROMs in a machine.
-- It uses about 974 KB, 30 % of the 3 MB app partition.
+**State (2026-12-24):**
+- The Superman game runs on the board in a real machine, and games have been played on it (2026-12-17 version).
+- This version adds new Wi-Fi names (`LMW-MPU-XXXX`), more settings on the phone page, MPF mode and Hercules. It has been installed on a real board, but not played in a machine yet.
+- It uses about 1,000 KB, 31 % of the 3 MB app partition.
 
 **What it is.** A new native hardware layer, the Superman rules ported onto a small game interface, and the music, LED, web and CAN extras.
+
+**MPF mode.** Instead of the Superman game, the board can be the hardware for the Mission Pinball Framework on a PC or Raspberry Pi: see [MPF.md](MPF.md). Not tested on a real board yet.
+
+**Hercules.** The same firmware can be built for Atari Hercules (1979) instead of Superman: see [Hercules](#hercules). Checked against the original ROMs on a PC, not in a machine yet.
 
 **How it works.** It drives the board's hardware directly; there is no emulated 6800 bus. The rules follow the original Superman ROMs and the operation manual.
 
@@ -27,6 +31,8 @@ Firmware for the **ESP32 Atari MPU board** by Lorenz Machine Works, a single ESP
 ```bash
 arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,CDCOnBoot=cdc,USBMode=hwcdc" Superman_S3MPU
 ```
+
+For Hercules, add `--build-property "compiler.cpp.extra_flags=-DGAME=2"`, or set `GAME` in `src/game/Game.h` (the only way in the Arduino IDE).
 
 **Uploading:**
 - The first upload goes through the USB-C port. If the port doesn't appear, hold BOOT (SW1), tap RESET (SW2), then release BOOT.
@@ -54,10 +60,11 @@ core 1                                         core 0
 |---|---|---|
 | `src/hw` | `io::` | The native hardware layer. `BoardPins.h` holds the GPIO map and the 595/165 bit maps, checked against the schematic netlist. `HwConfig.h` holds the tunables. `IoBus.cpp` holds the I/O task. |
 | `src/machine` | `machine::` | **The game interface**: switches, auto-fire, coils, aux outputs, lamps, displays, sound steps, options and settings memory. `Store.cpp` keeps the settings in NVS flash. |
-| `src/game` | | `SupermanRules.cpp` (the rules), `MusicModes.*`, `LedPorts.*`, and the unchanged `Superman.h` and `AttractLampShow.h`. |
+| `src/game` | | `Game.h` (which game is built), `SupermanRules.cpp` and `HerculesRules.cpp` (the rules), `PageNames.h` (switch, lamp and coil names for the phone page), `MusicModes.*`, `LedPorts.*`, and the unchanged `Superman.h` and `AttractLampShow.h`. |
 | `src/audio` | `audio::` | I2S to the PCM5102A, the original-sound synth (`synth.*` and `rom_data.*`, unchanged) and two WAV voices from the SD card. |
+| `src/mpf` | `mpf::` | MPF mode: the LISY protocol on USB-C, instead of the game rules. See [MPF.md](MPF.md). |
 | `src/console` | `console::` | One command channel shared by USB-C, the J14 UART and the web page. Commands run inside `loop()`. |
-| `src/net` | `net::` | Wi-Fi hotspot `Superman-XXXX`, the phone page at http://192.168.4.1 (`WebPage.h`), the JSON API and OTA at `/update`. See "Wi-Fi and the phone page". |
+| `src/net` | `net::` | Wi-Fi hotspot `LMW-MPU-XXXX`, the phone page at http://192.168.4.1 (`WebPage.h`), the JSON API and OTA at `/update`. See "Wi-Fi and the phone page". |
 | `src/can` | `canbus::` | TWAI at 500 kbit/s. Sends a provisional lamp, switch and status broadcast. |
 | `src/bench` | `bench::` | Bench / first power-up test mode. |
 
@@ -126,6 +133,30 @@ This is the whole contract between the rules and the board. Every call is non-bl
 - The remote-test protocol replies to whoever asked (USB, J14 or web).
 - `CLEARBOARDRAM` answers `ERR NO BOARD RAM`, because this board has no 5101.
 
+### Hercules
+
+`HerculesRules.cpp` holds the Hercules rules. They were read from the original game ROM and compared with it running in an emulator: `test/hercules` plays the same shots on both and compares scores, lamps and coils. `python run_test.py` there runs the comparison and `python stress.py` plays random games (both need a C++ compiler; the ROMs are not needed or included).
+
+**Main features:**
+- **Bonus:** 1K a step, 49K at most. Each ten (10K, 20K, 30K, 40K) holds the bonus until its own pad is hit; that pad also pays the bonus so far. The bonus is kept from ball to ball.
+- **Three rows** (double bonus, extra ball, special): each top lane adds a lamp to its row.
+- **Path of Victory:** path start, then path end within 2 seconds. Adds a lamp to every started row and pays 1,000 for each lamp in it. It is the way to collect double bonus, and also extra ball or special.
+- **Return lanes / outlanes** light for extra ball / special when their row is full.
+- **Spinner:** 100, then 1,000 / 2,000 / 3,000 each time all three top lanes are made.
+
+**Check on a real machine:** names such as "Outlane A", "Bumper 1" and "Pad 10K" come from what the ROM does with each switch, not from a manual. Use the switch, lamp and coil tests on the phone page to match them to the playfield before the first game. The names are in `Hercules.h` and `PageNames.h`.
+
+**Settings:** replay levels start at 100,000 and 200,000 and the high score at 150,000; set your own in self-test. A board that played Superman starts Hercules with these defaults, and the other way round.
+
+**Different from the ROM, on purpose:**
+- The very short pulses that keep the lamps warm are left out, as on Superman.
+- A light show finishes before the ball ends; the ROM lets it run into the next ball.
+- In attract mode the high score shows on player 1's display only.
+
+**Wi-Fi name:** `LMW-MPU-XXXX`, the same as with any other game: it names the board, not the game.
+
+### Music and effects
+
 **Music modes.** Songs and effects play on two mixed voices, so an effect plays *over* the song. Priorities, missing files, saved settings and commands are handled as described below.
 
 **Card layout.** Files are **WAV** (16-bit PCM, mono or stereo, 44.1 or 22.05 kHz):
@@ -174,21 +205,23 @@ The positions SW4 is in at power-up are **ignored**, so a setting made on the we
 
 Each flip is printed on the console and in the web page log, for example `SW4 2: 5 balls`.
 
-Settings that have no switch keep their stored values: maximum credits (20), special award (replay), SUPERMAN value (50,000), coinage (1 coin 1 credit) and high-score replays (2). `OPTA`–`OPTD` change them as raw bytes.
+Settings that have no switch are changed on the phone page's Settings tab or with `SET`: maximum credits (20), special award (replay), SUPERMAN value (50,000), coinage for each chute (1 coin 1 credit) and high-score replays (2). `OPTA`–`OPTD` still change everything as raw bytes.
+
+On Hercules two option bits do double duty, as in the original ROM: a maximum above 20 credits also puts out the lit extra ball and special lanes at the end of each ball, and a special award of extra ball or 60,000 makes replay scores give an extra ball. The page offers 5–20 credits there and says so beside those two awards.
 
 ### Wi-Fi and the phone page
 
-**The hotspot** is `Superman-XXXX`, where XXXX is the end of the board's MAC address, so two machines in one room don't clash. The page is at http://192.168.4.1. If home Wi-Fi is set, it is also at http://superman-xxxx.local on the home network.
+**The hotspot** is `LMW-MPU-XXXX`, where XXXX is the end of the board's MAC address, so two machines in one room don't clash. The page is at http://192.168.4.1. If home Wi-Fi is set, it is also at http://lmw-mpu-xxxx.local on the home network. Every LMW board is named `LMW-<type>-XXXX` (`MPU`, `DRP` drop targets, `DMD`...), and the Pinball Remote app finds any name that starts with `LMW-`.
 
-**First connection.** A new board's hotspot uses the factory password `superman`, and the page shows only a setup screen. The owner chooses one of:
+**First connection.** A new board's hotspot uses the factory password `lmwpinball`, and the page shows only a setup screen. The owner chooses one of:
 - **their own password** (8–63 characters), or
 - **an open hotspot**, after ticking that they accept a warning. The warning says anyone in range can fire coils, change settings, clear audits and install firmware.
 
-Until the owner chooses, every other API call answers `ERR SETUP`. The choice is saved in the settings store (200–266). The Settings tab can change it later.
+Until the owner chooses, every other API call answers `ERR SETUP`. The choice is saved in the settings store (200–266; 270 is the MPF mode). The Settings tab can change it later.
 
 **Wi-Fi off and recovery:**
 - **SW4-6** is the Wi-Fi switch: ON = Wi-Fi on, OFF = Wi-Fi off. It is the only SW4 position whose position counts at all times, power-up included. The other positions act only when flipped while the machine is on (OFF sets the OFF value, ON the ON value), so a setting changed on the phone page stays until that switch is flipped again.
-- **Forgot the password?** Hold the board's **TEST button (SW3) for 10 seconds** while it is running. The Wi-Fi goes back to first-time setup and is switched on. Holding TEST at power-up still gives bench mode; that press doesn't count towards the 10 s.
+- **Forgot the password?** Hold the board's **TEST button (SW3) for 10 seconds** while it is running. The Wi-Fi goes back to first-time setup; SW4-6 must be ON for it to run. Holding TEST at power-up still gives bench mode; that press doesn't count towards the 10 s.
 
 **The page** (`src/net/WebPage.h`) is the board's phone page. Its tabs:
 - Switches, Coils, Lamps and Displays (these need test mode);
@@ -211,7 +244,7 @@ It works the same in a phone browser (iPhone) and in the Android app ([PinballRe
 | `GET /api/audits` | `ok`, `values` |
 | `POST /update` | Firmware upload (field `fw`) → `ok`, `message`; the board restarts |
 
-**Updating over Wi-Fi from a PC:** put the board on home Wi-Fi (Settings > Home Wi-Fi), then run `tools/ota_update.ps1 -Board superman-xxxx.local` (or the board's IP). It builds the firmware, checks the board answers, uploads it to `/update` and waits for the restart. `-NoBuild` sends the last build again. Only from attract mode.
+**Updating over Wi-Fi from a PC:** put the board on home Wi-Fi (Settings > Home Wi-Fi), then run `tools/ota_update.ps1 -Board lmw-mpu-xxxx.local` (or the board's IP). It builds the firmware, checks the board answers, uploads it to `/update` and waits for the restart. `-NoBuild` sends the last build again. Only from attract mode.
 
 **Limits:**
 - The password protects the hotspot only.
@@ -223,8 +256,8 @@ It works the same in a phone browser (iPhone) and in the Android app ([PinballRe
 | Command | What it does |
 |---|---|
 | Game remote-test protocol | Same as before: `HELLO`, `STATE`, `TEST 1/0`, `LAMP`, `LAMPS`, `COIL`, `FLIP`, `LOCKOUT`, `DISP`, `DISPALL`, `AUDITS`, `RESETHS`, `CLEARAUDITS`, `CLEARSETTINGS`, the music commands and the LED commands. |
-| Settings (any state) | `SETTINGS` lists them. `SET FREEPLAY 0/1`, `SET BALLS 3/5`, `SET EXTRABALL 0/1` (0 = 30,000 points), `SET MATCH 0/1`, `SET HSTD 0/1`, `SET BRIGHT 5-85`. `RESETHS` resets the high score. |
-| Board | `STATUS` (I/O timing, coil state, SW4, option banks, audio, SD, Wi-Fi, CAN), `BENCH`, `OPTA`–`OPTD [hex]` (option banks, raw, 0 = ON; used from the next game), `WIFI <ssid> <password>` (home Wi-Fi, applied at once), `APPASS <password>`, `APOPEN`, `APRESET` (hotspot password, open, back to first-time setup), `RESTART` |
+| Settings (any state) | `SETTINGS` lists them. `SET FREEPLAY 0/1`, `SET BALLS 3/5`, `SET EXTRABALL 0/1` (0 = 30,000 points), `SET MATCH 0/1`, `SET HSTD 0/1`, `SET BRIGHT 5-85`, `SET MAXCREDITS 5-40` (in fives), `SET SPECIAL REPLAY/EXTRABALL/50000/60000`, `SET SUPERMAN 30000/50000` (Superman only), `SET COINLEFT` and `SET COINRIGHT` as coins/credits (`2/1`, or `1/1` to `1/15`), `SET HSREPLAYS 1-3`. `RESETHS` resets the high score. |
+| Board | `STATUS` (I/O timing, coil state, SW4, option banks, audio, SD, Wi-Fi, CAN), `BENCH`, `OPTA`–`OPTD [hex]` (option banks, raw, 0 = ON; used from the next game), `WIFI <ssid> <password>` (home Wi-Fi, applied at once), `APPASS <password>`, `APOPEN`, `APRESET` (hotspot password, open, back to first-time setup), `MPF 0\|1` (MPF mode off or on, restarts), `RESTART` |
 
 ## Bench test mode
 
@@ -299,7 +332,7 @@ Work through these in order. Steps 1–5 are on the bench with no machine, power
     - Flip SW4-8: the high score goes to 0.
     - Watch `STATUS` overruns while settings save: each NVS write stalls the I/O task briefly.
 13. **Web page and Wi-Fi.**
-    - Join Wi-Fi `Superman-XXXX` (password `superman`) and open http://192.168.4.1. The setup screen should appear. Set a password; the hotspot restarts, and you rejoin with the new password.
+    - Join Wi-Fi `LMW-MPU-XXXX` (password `lmwpinball`) and open http://192.168.4.1. The setup screen should appear. Set a password; the hotspot restarts, and you rejoin with the new password.
     - Try Start test mode, the lamp and switch grids, the Settings tab and an LED port.
     - Flip SW4-6 OFF: the hotspot disappears. Flip it ON: it comes back.
     - Hold TEST for 10 s: the console prints "Wi-Fi back to first-time setup", and the setup screen returns.

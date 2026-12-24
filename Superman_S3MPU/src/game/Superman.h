@@ -119,7 +119,7 @@
 #define DIP0_FREE_PLAY          0x20
 #define DIP0_MATCH_OFF          0x80
 // Bank 1 (SW B)
-#define DIP1_SUPERMAN_30K       0x10  // set = spellout worth 30,000 instead of 50,000  VERIFY
+#define DIP1_SUPERMAN_30K       0x10  // set = spellout worth 30,000 instead of 50,000 (manual table 1-4)
 #define DIP1_EXTRA_BALL_MASK    0x60  // 0x00 extra ball, 0x20 20,000, 0x60 30,000
 // Bank 2 (SW C) - left chute
 #define DIP2_COINAGE_MASK       0x1F

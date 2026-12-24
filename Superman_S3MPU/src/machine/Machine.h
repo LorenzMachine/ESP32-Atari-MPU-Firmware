@@ -36,11 +36,18 @@ constexpr uint8_t kNoSwitch = 0xFF;
 uint8_t nextSwitch();                // next closure event, kNoSwitch when none
 void injectSwitch(uint8_t sw);       // as if it had closed (web test page etc.)
 bool switchClosed(uint8_t sw);       // debounced state
+bool testButtonHeld();
+// Off by default. When on, nextSwitch() also reports a switch opening, as
+// its number | kSwitchOpened (not for the TEST button).
+constexpr uint8_t kSwitchOpened = 0x80;
+void reportSwitchOpens(bool on);
+void clearSwitchEvents();
 
 // Switches whose coil fires from the I/O task the moment they close
 // (thumpers, slings). The first `active` entries are live, and only while
 // the coils are enabled.
-struct AutoFire { uint8_t sw; uint8_t coil; uint16_t ms; };
+// recycleMs (optional): not again within this long of the last start.
+struct AutoFire { uint8_t sw; uint8_t coil; uint16_t ms; uint16_t recycleMs; };
 void setAutoFire(const AutoFire *list, uint8_t count, uint8_t active);
 
 // ---------------------------------------------------------------- coils

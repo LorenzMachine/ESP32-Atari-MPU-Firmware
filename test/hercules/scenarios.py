@@ -1,0 +1,35 @@
+"""The shots both sides play. A step is ('p', switch[, gap ms]), ('drain', ms),
+('s', switch, 0/1), ('r', ms) or 'x' (compare here). Switch numbers: Hercules.h"""
+P = lambda *sw, gap=1300: [('p', s, gap) for s in sw]
+D = ('drain', 9000)
+STD = (3, 0, 2, 2)
+R = {}
+def add(name, steps, dips=STD, levels=(0, 0, 0)): R[name] = (dips, levels, steps)
+def each(sws): return [y for s in sws for y in (P(s, gap=2200)[0], 'x')]
+
+add('single switches', each((12, 13, 28, 29, 32, 33)))
+add('single switches 2', each((34, 35, 36, 37, 40, 52, 53, 56, 57)))
+add('top lanes', each((21, 24, 25, 21, 24, 25)))
+add('bonus and end of ball', P(24, 24, 24, 24) + ['x'] + P(34, 12) + ['x', D, 'x'])
+add('ten waits for its pad', P(*[13] * 1) + P(*[28] * 11, gap=2300) + ['x'] + P(37, gap=2500) + ['x'] + P(36, gap=6500) + ['x'] + P(28, 28, gap=2500) + ['x', D, 'x'])
+add('path of victory', P(21, 24, 25) + P(19, gap=500) + P(26, gap=7000) + ['x', D, 'x'])
+add('path, nothing started', P(20, gap=500) + P(26, gap=7000) + ['x'])
+add('path too late', P(18, gap=2400) + P(26, gap=3000) + ['x'])
+add('path end first', P(26, gap=700) + P(18, gap=2500) + ['x'])
+add('path, bumper between', P(21) + P(19, 52, gap=400) + P(26, gap=7000) + ['x'])
+add('double bonus', P(21, 21, 21) + ['x'] + P(19, gap=500) + P(26, gap=12000) + ['x'] + [D, 'x'])
+add('extra ball', P(24, 24, 24, 24) + ['x'] + P(29, gap=6500) + ['x', D, 'x'] + P(12) + ['x', D, 'x'])
+add('special', P(25, 25, 25, 25, 25) + ['x'] + P(28, gap=8000) + ['x', D, 'x'])
+add('special gives 50,000', P(25, 25, 25, 25, 25) + P(33, gap=9000) + ['x'], dips=(0x43, 0, 2, 2))
+add('extra ball gives 30,000', P(24, 24, 24, 24) + P(32, gap=9000) + ['x', D, 'x'], dips=(3, 0x60, 2, 2))
+add('spinner values', P(21, 24, 25) + P(40, gap=1500) + ['x'] + P(21, 24, 25) + P(40, gap=1500) + ['x'] + P(21, 24, 25) + P(40, gap=1500) + ['x'])
+add('tilt', P(24, 24) + P(48, gap=1500) + ['x'] + P(24, 12, 52) + ['x', D, 'x'])
+add('ball with no score', [D, 'x'] + P(12) + ['x'])
+add('two players', [('p', 3, 1500), ('p', 2, 1500), 'x'] + P(24, 24) + ['x', D, 'x'] + P(25) + ['x', D, 'x', D, 'x'])
+add('whole game', P(24) + [D, 'x'] + P(25) + [D, 'x'] + P(12) + [('drain', 14000)])
+add('one side lit', P(24, 24, 24, 24, 25, 25, 25, 25, 25) + ['x'] + P(56) + ['x'] + P(57) + ['x'], dips=(3, 0x80, 2, 2))
+add('lanes advance once', P(21, 21, 24, 24) + ['x'], dips=(3, 0x10, 2, 2))
+add('lanes never light', P(24, 24, 24, 24) + ['x'], dips=(3, 0, 0x22, 2))
+add('rows reset one short', P(24, 24, 24, 24, 21) + [D, 'x'], dips=(3, 0, 2, 0x22))
+add('double before the count', P(21, 21, 21) + P(24, 24, 24) + P(19, gap=500) + P(26, gap=12000) + ['x', ('drain', 14000), 'x'])
+add('path twice', P(21, 25) + P(19, gap=500) + P(26, gap=7000) + P(19, gap=500) + P(26, gap=12000) + ['x', D, 'x'])

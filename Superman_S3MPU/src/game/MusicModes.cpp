@@ -6,6 +6,7 @@
 #include <Arduino.h>
 #include "../machine/Machine.h"
 #include "../audio/Audio.h"
+#include "../console/Console.h"
 #include "LedPorts.h"
 #include "MusicModes.h"
 
@@ -284,8 +285,8 @@ void Music_Begin() {
   AttractRepeat = machine::readByte(EE_MUSIC_ATTRACT);
   if (AttractRepeat > 60 && AttractRepeat != ATTRACT_LOOP) AttractRepeat = DEFAULT_ATTRACT;
   ApplyLevels();
-  Serial.print(F("Music mode "));
-  Serial.println(Mode);
+  console::usb().print(F("Music mode "));
+  console::usb().println(Mode);
 }
 
 byte Music_GetMode() { return Mode; }

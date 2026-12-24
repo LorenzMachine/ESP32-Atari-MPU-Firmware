@@ -11,11 +11,13 @@
  **************************************************************************/
 #pragma once
 #include <Arduino.h>
+#include "../game/Game.h"
+#include "../game/PageNames.h"
 
 static const char WEB_PAGE[] PROGMEM = R"HTML(<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Superman · LMW</title>
+<title>)HTML" GAME_NAME R"HTML( · LMW</title>
 <style>
 :root{--bg:#000;--card:#0c0c0c;--card2:#151515;--ink:#fff;--mut:#9a9a9a;--line:#262626;--line2:#3a3a3a;--acc:#fff;--on:#f5c518;--hit:#22c55e;--warn:#ff6b4a;--r:14px}
 *{box-sizing:border-box}html{color-scheme:dark}
@@ -73,7 +75,7 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 28px;text-align:center;font-
 <div class="hero"><svg class="logo" role="img" aria-label="LMW" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 63.84 43"><path fill="currentColor" d="M1.68 0L0 1.68L0 16.8L11.76 16.8L13.44 15.12L13.44 13.44L5.04 13.44L5.04 0ZM18.48 0L16.8 1.68L16.8 16.8L21.84 16.8L21.84 3.36L25.2 3.36L25.2 16.8L30.24 16.8L30.24 3.36L33.6 3.36L33.6 16.8L36.96 16.8L38.64 15.12L38.64 0ZM43.68 0L42 1.68L42 16.8L62.16 16.8L63.84 15.12L63.84 0L58.8 0L58.8 13.44L55.44 13.44L55.44 0L50.4 0L50.4 13.44L47.04 13.44L47.04 0ZM3.4 36.99L21.58 42.9A2 2 0 0 0 23.23 39.29L6.87 29.4A4.2 4.2 0 1 0 3.4 36.99ZM56.97 29.4L40.61 39.29A2 2 0 0 0 42.26 42.9L60.44 36.99A4.2 4.2 0 1 0 56.97 29.4Z"/><circle fill="currentColor" cx="31.92" cy="31.5" r="3.6"/></svg><div class="tag">Machine setup</div></div>
 <div class="card"><h1>Welcome</h1>
 <p>Before you use this page, choose how phones join the machine's Wi-Fi <b class="ssid"></b>.</p>
-<p class="note">It uses the factory password <code>superman</code> until you choose.</p></div>
+<p class="note">It uses the factory password <code>)HTML" BOARD_FACTORY_PW R"HTML(</code> until you choose.</p></div>
 <div class="card"><b>Option 1 (recommended): set your own password</b>
 <div class="setrow"><label for="su1">New password</label><input type="password" id="su1" autocomplete="new-password"></div>
 <div class="setrow"><label for="su2">Again</label><input type="password" id="su2" autocomplete="new-password"></div>
@@ -127,10 +129,16 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 28px;text-align:center;font-
 <div class="setrow"><label for="gEXTRABALL">Extra ball</label><select id="gEXTRABALL" data-k="EXTRABALL"><option value="1">Award the ball</option><option value="0">30,000 points instead</option></select></div>
 <div class="setrow"><label for="gMATCH">Match</label><select id="gMATCH" data-k="MATCH"><option value="1">On</option><option value="0">Off</option></select></div>
 <div class="setrow"><label for="gHSTD">High score to date</label><select id="gHSTD" data-k="HSTD"><option value="1">On</option><option value="0">Off</option></select></div>
-<p class="note">Changes apply from the next game. Flipping a switch on the board's SW4 while the machine is on does the same; the last change wins.</p></div>
+<div class="setrow"><label for="gHSREPLAYS">High score replays</label><select id="gHSREPLAYS" data-k="HSREPLAYS"><option value="1">1 replay</option><option value="2">2 replays</option><option value="3">3 replays</option></select></div>
+)HTML" PAGE_SETTINGS R"HTML(<div class="setrow"><label for="gCOINLEFT">Left coin slot</label><select id="gCOINLEFT" data-k="COINLEFT" class="coins"></select></div>
+<div class="setrow"><label for="gCOINRIGHT">Right coin slot</label><select id="gCOINRIGHT" data-k="COINRIGHT" class="coins"></select></div>
+<p class="note">Changes apply from the next game. The first five can also be changed by flipping a switch on the board's SW4 while the machine is on; the last change wins.</p></div>
 <div class="card"><b>Displays</b>
 <div class="setrow"><label for="gBRIGHT">Brightness</label><input type="range" id="gBRIGHT" data-k="BRIGHT" min="5" max="85"><span id="brightVal"></span> %</div>
 <p class="note">How long each digit is lit, in % of its time slot. 75 % is the default.</p></div>
+<div class="card"><b>Mission Pinball (MPF)</b>
+<p class="note">For your own rules: the Mission Pinball Framework on a PC or Raspberry Pi runs the machine through the USB-C port, and the built-in game is off. The board restarts to change over.</p>
+<div class="row"><button id="mpfBtn">Switch to MPF mode</button><span id="mpfInfo" class="note"></span></div></div>
 <div class="card"><b>SW4 on the board</b>
 <table><tr><td>1</td><td>ON free play, OFF credits</td></tr><tr><td>2</td><td>ON 5 balls, OFF 3 balls</td></tr><tr><td>3</td><td>ON extra balls, OFF 30,000 points</td></tr><tr><td>4</td><td>ON match, OFF no match</td></tr><tr><td>5</td><td>ON high score to date, OFF none</td></tr><tr><td>6</td><td>ON Wi-Fi on, OFF Wi-Fi off</td></tr><tr><td>7</td><td>Not used</td></tr><tr><td>8</td><td>Flip either way to reset the high score</td></tr></table>
 <p class="note">Positions at power-up are ignored. Only a flip while the machine is on counts.</p></div>
@@ -170,7 +178,7 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 28px;text-align:center;font-
 <section id="leds">
 <div id="ledCards"></div>
 <div class="card"><b>Wiring</b>
-<p class="note">LED1-LED4 are 3-pin: data, GND, +5 V. The board's +5 V is fine for a few LEDs. For a long strip, power it from its own 5 V supply, join only GND and data to the board, and fit a 1000 &micro;F capacitor at the start of the strip.</p></div>
+<p class="note">The LED ports (J8-J11, LED1-LED4) are pin 1 = +5 V, pin 2 = data, pin 3 = GND, marked G D +5V on the board. Many strips use a different order, so check yours before plugging it in. LED power comes only from a separate 5 V supply on J12, never from the machine's supply; each port has a 2 A fuse. For a long strip, also feed 5 V and GND straight into the strip, and fit a 1000 &micro;F capacitor at its start.</p></div>
 </section>
 <section id="audit">
 <div class="card"><div class="row"><b>Audits</b><button id="auditRefresh">Refresh</button><span id="auditInfo" class="note"></span></div>
@@ -191,14 +199,7 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 28px;text-align:center;font-
 </main>
 <footer>LMW Pinball</footer>
 <script>
-const SW={0:'Coin door test',1:'Outhole',2:'Start',3:'Coin right',4:'Coin left',9:'Drop target 1',10:'Drop target 2',11:'Drop target 3',12:'Drop target 4',13:'Drop target 5',16:'Top lane 1',17:'Top lane 2',18:'Top lane 3',19:'Top lane 4',20:'50 point',27:'N lane',28:'A lane',29:'M lane',32:'S target',33:'U target',34:'P target',35:'E target',36:'R target',40:'Left outlane',41:'Right outlane',42:'Upper L rollover',43:'Eject hole',48:'Tilt',52:'Ctr lower thumper',53:'Lower L thumper',56:'Ctr right thumper',57:'Right sling',58:'Left sling',59:'Ctr left thumper',60:'Left spinner',61:'Right spinner'};
-const LAMP={9:'Bonus 10K',10:'Bonus 20K',11:'Double bonus',12:'Triple bonus',13:'Upper L rollover',15:'Shoot again',21:'Thumper ctr lower',22:'Thumper ctr right',23:'Thumper ctr left',44:'L outlane EB',45:'R outlane special',46:'Left spinner',47:'Right spinner',48:'Eject 5K',49:'Eject 10K',50:'Eject EB',51:'Eject special',54:'High score',55:'Tilt',60:'Match',62:'Lamp 62 (ball?)',63:'Game over'};
-for(let i=0;i<9;i++)LAMP[i]='Bonus '+(i+1)+'K';
-for(let i=0;i<5;i++)LAMP[16+i]='Drop arrow '+(i+1);
-'SUPERMAN'.split('').forEach((c,i)=>{LAMP[24+i]='Letter '+c;LAMP[32+i]=(i<5?'Target ':'Lane ')+c});
-for(let i=0;i<4;i++)LAMP[40+i]='Top lane '+(i+1);
-const COIL={4:'Ctr lower thumper',5:'Lower L thumper',6:'Coin counter R',7:'Coin counter L',8:'Ctr right thumper',9:'Right sling',10:'Left sling',11:'Ctr left thumper',12:'Drop target reset',13:'Eject hole kicker',14:'Total plays counter',15:'Outhole kicker'};
-const $=id=>document.getElementById(id);
+)HTML" PAGE_NAMES R"HTML(const $=id=>document.getElementById(id);
 const APP=window.PinballRemote||null;
 let info={},mode='?',inTest=false,lamps=0n,sw=0n,flags=0,seq=null,walkTimer=null,walkLamp=0,setupShown=false;
 function bit(v,n){return (v>>BigInt(n))&1n}
@@ -259,7 +260,7 @@ $('flipBtn').onclick=()=>cmd('FLIP '+((flags&1)?0:1));$('lockBtn').onclick=()=>c
 $('testBtn').onclick=()=>{stopWalk();stopDisp();cmd('TEST '+(inTest?0:1))};
 $('clearLog').onclick=()=>$('log').textContent='';$('clearMsg').onclick=()=>$('msgLog').textContent='';
 // ---- displays ----
-const DISPNAME={1:'Player 1',2:'Player 2',3:'Player 3',4:'Player 4',5:'Credits / ball-match',6:'Row 6 (spare on Superman)'};
+const DISPNAME={1:'Player 1',2:'Player 2',3:'Player 3',4:'Player 4',5:'Credits / ball-match',6:'Row 6 (spare on )HTML" GAME_NAME R"HTML()'};
 let dispTimer=null,dispStep=0;
 function stopDisp(){if(dispTimer){clearInterval(dispTimer);dispTimer=null;$('dispInfo').textContent='';
  document.querySelectorAll('.cyc').forEach(b=>b.textContent='Cycle');$('dispCycle').textContent='Cycle 0-9 on all'}}
@@ -280,6 +281,7 @@ $('disp8').onclick=()=>{stopDisp();cmd('DISPALL 8')};$('dispClear').onclick=()=>
 function showSettings(r){const p=(r||'').trim().split(/\s+/);if(p[0]!=='SETTINGS'){$('gameInfo').textContent=r?'- '+r:'';return}$('gameInfo').textContent='';
  for(let i=1;i+1<p.length;i+=2){const e=$('g'+p[i]);if(e&&document.activeElement!==e)e.value=p[i+1];if(p[i]==='BRIGHT')$('brightVal').textContent=p[i+1]}}
 async function loadSettings(){showSettings(await cmdReply('SETTINGS'))}
+document.querySelectorAll('.coins').forEach(e=>{e.add(new Option('2 coins, 1 credit','2/1'));for(let n=1;n<16;n++)e.add(new Option('1 coin, '+n+(n>1?' credits':' credit'),'1/'+n))});
 document.querySelectorAll('[data-k]').forEach(e=>{e.addEventListener('change',async()=>showSettings(await cmdReply('SET '+e.dataset.k+' '+e.value)));
  if(e.type==='range')e.addEventListener('input',()=>$('brightVal').textContent=e.value)});
 // ---- modes / music ----
@@ -287,7 +289,7 @@ const MODES=[{n:0,name:'Original',d:'The game as it left the factory. No music.'
  {n:1,name:'Mode 1 - Music',d:'Attract track, up to 5 game songs that roll one into the next, a game-over track, and effects for the big moments.'},
  {n:2,name:'Mode 2',d:'Not set up yet'},{n:3,name:'Mode 3',d:'Not set up yet'}];
 const TRACKS={1:'Attract',2:'Game song 1',3:'Game song 2',4:'Game song 3',5:'Game song 4',6:'Game song 5',7:'Game over',
- 10:'Game start',11:'SUPERMAN complete',12:'Extra ball',13:'Special',14:'Replay',15:'New high score',16:'Tilt',17:'Drop targets complete',18:'Shoot again',19:'Match'};
+ 10:'Game start',11:')HTML" PAGE_EVENT_11 R"HTML(',12:'Extra ball',13:'Special',14:'Replay',15:'New high score',16:'Tilt',17:')HTML" PAGE_EVENT_17 R"HTML(',18:'Shoot again',19:'Match'};
 const PLAYING={N:'nothing',A:'attract',S:'game song',E:'effect',G:'game over',P:'test'};
 let musicTimer=null,curMode=-1;
 const p3=n=>String(n).padStart(3,'0'),p2=n=>String(n).padStart(2,'0');
@@ -345,6 +347,8 @@ async function resetAction(command,question,done){if(!confirm(question))return;$
 $('rstHS').onclick=()=>resetAction('RESETHS','Reset the high score to date to 0?','High score reset');
 $('rstAud').onclick=()=>resetAction('CLEARAUDITS','Clear all audit counters (coins, plays, replays, ...)? Credits, replay levels and the high score are kept.','Audits cleared');
 $('rstMem').onclick=()=>resetAction('CLEARSETTINGS','Clear the game memory: credits, audits, high score and replay levels go back to the defaults?','Game memory cleared');
+$('mpfBtn').onclick=async()=>{const on=mode!=='M';if(!confirm(on?'Restart in MPF mode? The built-in game is off until you switch back here.':'Restart into the built-in game? MPF loses the machine.'))return;
+ const r=await cmd('MPF '+(on?1:0));$('mpfInfo').textContent=r==='OK'?'Restarting; reconnect to the Wi-Fi if needed':'Failed: '+r};
 // ---- firmware update ----
 $('fwGo').onclick=()=>{const f=$('fwFile').files[0];if(!f){$('fwMsg').textContent='Pick a .bin file first';return}
  if(!confirm('Update the firmware with '+f.name+'? The coils switch off and the board restarts.'))return;
@@ -355,14 +359,14 @@ $('fwGo').onclick=()=>{const f=$('fwFile').files[0];if(!f){$('fwMsg').textConten
 // ---- tabs and polling ----
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');const t=b.dataset.tab;$(t).classList.add('sel');
  if(t==='audit')loadAudits();if(t==='leds')for(let p=1;p<=4;p++)ledLoad(p);if(t==='set'){loadSettings();loadInfo()}musicPolling(t==='modes')});
-const NAMES={A:'Attract',G:'Game in progress',T:'Self test',R:'Test mode',B:'Bench test'};
+const NAMES={M:'MPF mode',A:'Attract',G:'Game in progress',T:'Self test',R:'Test mode',B:'Bench test'};
 async function poll(){
  try{const j=await getJson('/api/state'+(seq===null?'':'?since='+seq));
   if(j.setup){setTimeout(poll,2000);return}
   if(!j.link){toast('No reply from the game: '+(j.reply||''))}
   else{mode=j.mode;inTest=mode==='R'||mode==='B';lamps=BigInt('0x'+j.lamps);sw=BigInt('0x'+j.switches);flags=j.flags;
-   toast((NAMES[mode]||mode)+(inTest?'':' - press Start test mode to use the test tabs')+((flags&4)?'':' - coils disarmed'));
-   $('testBtn').textContent=mode==='B'?'Bench mode':inTest?'Stop test mode':'Start test mode';$('testBtn').className=inTest?'danger':'primary';$('testBtn').disabled=(mode==='G'||mode==='B');
+   toast((NAMES[mode]||mode)+(inTest||mode==='M'?'':' - press Start test mode to use the test tabs')+((flags&4)?'':' - coils disarmed'));
+   $('testBtn').textContent=mode==='B'?'Bench mode':inTest?'Stop test mode':'Start test mode';$('testBtn').className=inTest?'danger':'primary';$('testBtn').disabled=(mode==='G'||mode==='B'||mode==='M');$('mpfBtn').textContent=mode==='M'?'Back to the built-in game':'Switch to MPF mode';$('mpfBtn').disabled=mode==='G'||mode==='B';
    document.querySelectorAll('#coilGrid button,#flipBtn,#lockBtn,#allOn,#allOff,#walkBtn,#lampGrid button,#disp button,#dispRows input,#rstAud,#rstMem').forEach(b=>b.disabled=!inTest);
    if(!inTest){stopWalk();stopDisp()}
    for(let n=0;n<64;n++){const l=$('l'+n);if(l)l.classList.toggle('on',!!bit(lamps,n));const s=$('sw'+n);if(s)s.classList.toggle('closed',!!bit(sw,n))}

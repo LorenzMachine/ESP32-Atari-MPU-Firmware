@@ -6,10 +6,11 @@
 #include <Preferences.h>
 #include <esp_system.h>
 #include "../console/Console.h"
+#include "../game/Game.h"
 #include "WebPage.h"
 
 // Reported in /api/info; the Android app shows it. Bump with each release.
-#define FIRMWARE_VERSION "S3 MPU 2026-12-17"
+#define FIRMWARE_VERSION "S3 MPU 2026-12-24" GAME_VERSION_TAG
 
 namespace net {
 
@@ -18,8 +19,8 @@ static BusyFn gBusy = nullptr;
 static String gOtaError;
 static bool gOtaStarted = false;
 
-static char gSsid[20] = "Superman";
-static char gHost[20] = "superman";
+static char gSsid[20] = BOARD_WIFI_NAME;
+static char gHost[20] = BOARD_HOST_NAME;
 static String gHomeSsid;
 static bool gMdnsUp = false;
 
@@ -392,8 +393,8 @@ void begin(BusyFn gameRunning, const WifiConfig &config) {
   gCfg = config;
   uint8_t mac[6];
   esp_efuse_mac_get_default(mac);
-  snprintf(gSsid, sizeof(gSsid), "Superman-%02X%02X", mac[4], mac[5]);
-  snprintf(gHost, sizeof(gHost), "superman-%02x%02x", mac[4], mac[5]);
+  snprintf(gSsid, sizeof(gSsid), BOARD_WIFI_NAME "-%02X%02X", mac[4], mac[5]);
+  snprintf(gHost, sizeof(gHost), BOARD_HOST_NAME "-%02x%02x", mac[4], mac[5]);
   xTaskCreatePinnedToCore(netTask, "net", 8192, nullptr, 1, nullptr, 0);
 }
 
@@ -412,7 +413,7 @@ void printStatus(Print &out) {
     return;
   }
   out.printf("Wi-Fi AP %s %s (%s)", gSsid, WiFi.softAPIP().toString().c_str(),
-             c.security == kSecuritySetup ? "first-time setup, password superman"
+             c.security == kSecuritySetup ? "first-time setup, password " BOARD_FACTORY_PW
              : c.security == kSecurityOpen ? "open" : "password set");
   if (WiFi.getMode() & WIFI_STA) {
     out.printf(" | home %s %s %s", gHomeSsid.c_str(), WiFi.status() == WL_CONNECTED ? "connected" : "not connected",

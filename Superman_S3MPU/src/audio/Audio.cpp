@@ -267,9 +267,9 @@ static void serviceRequests() {
       bool found = (bool)p.file;
       closeStream(p);
       gState[v] = kFailed;
-      if (!gMounted) Serial.printf("Audio: %s - no SD card mounted\n", path);
-      else if (!found) Serial.printf("Audio: %s not on the card\n", path);
-      else Serial.printf("Audio: %s is not a 16-bit PCM WAV (8-48 kHz, mono or stereo)\n", path);
+      if (!gMounted) console::usb().printf("Audio: %s - no SD card mounted\n", path);
+      else if (!found) console::usb().printf("Audio: %s not on the card\n", path);
+      else console::usb().printf("Audio: %s is not a 16-bit PCM WAV (8-48 kHz, mono or stereo)\n", path);
     }
   }
 }
@@ -353,10 +353,10 @@ static void countFolders(bool verbose) {
     gFolderFiles[folder] = wav;
     gFolderMp3[folder] = mp3;
     any = true;
-    if (verbose) Serial.printf("SD card %s: %u WAV file(s)\n", path, wav);
-    if (verbose && mp3) Serial.printf("SD card %s: %u MP3 file(s) ignored - this board plays WAV only (convert the card with tools/convert_sd_card.py)\n", path, mp3);
+    if (verbose) console::usb().printf("SD card %s: %u WAV file(s)\n", path, wav);
+    if (verbose && mp3) console::usb().printf("SD card %s: %u MP3 file(s) ignored - this board plays WAV only (convert the card with tools/convert_sd_card.py)\n", path, mp3);
   }
-  if (verbose && !any) Serial.println("SD card: no numbered folders (/01, /02...). Type SDLIST to see what is on it.");
+  if (verbose && !any) console::usb().println("SD card: no numbered folders (/01, /02...). Type SDLIST to see what is on it.");
 }
 
 // reader task: when the exact name isn't there, takes the first WAV in the
@@ -418,7 +418,7 @@ static bool tryMount() {
     }
     gMounted = true;
     snprintf(gMountReport, sizeof(gMountReport), "mounted at %d MHz", freq / 1000);
-    Serial.printf("SD card mounted, %llu MB, %d MHz\n", SD_MMC.cardSize() / (1024ULL * 1024ULL), freq / 1000);
+    console::usb().printf("SD card mounted, %llu MB, %d MHz\n", SD_MMC.cardSize() / (1024ULL * 1024ULL), freq / 1000);
     if (staleBootSector()) {
       snprintf(gMountReport, sizeof(gMountReport), "mounted, but the card's first sector is left over from an older format: "
                "reformat the card with the SD Card Formatter, then copy the music back");
@@ -427,7 +427,7 @@ static bool tryMount() {
     countFolders(true);
     return true;
   }
-  Serial.printf("SD card: %s\n", gMountReport);
+  console::usb().printf("SD card: %s\n", gMountReport);
   return false;
 }
 
@@ -525,7 +525,7 @@ static void serviceCard() {
     SD_MMC.end();
     gMounted = false;
     memset(gFolderFiles, 0, sizeof(gFolderFiles));
-    Serial.println("SD card removed");
+    console::usb().println("SD card removed");
   }
   gLastPresent = present;
 }
@@ -642,8 +642,8 @@ bool begin() {
   if (gI2sOk) i2s_zero_dma_buffer(I2S_PORT);
 
   gLastPresent = cardPresent();
-  if (!tryMount()) Serial.println("SD card: none mounted");
-  else if (!gLastPresent) Serial.println("SD card mounted but card-detect (IO1) reads 'no card': check its polarity");
+  if (!tryMount()) console::usb().println("SD card: none mounted");
+  else if (!gLastPresent) console::usb().println("SD card mounted but card-detect (IO1) reads 'no card': check its polarity");
 
   // ring buffers: PSRAM if fitted, else a smaller internal one
   gRingSize = RING_PSRAM;
@@ -657,7 +657,7 @@ bool begin() {
 
   xTaskCreatePinnedToCore(audioTask, "audio", 6144, nullptr, AUDIO_TASK_PRIO, nullptr, AUDIO_TASK_CORE);
   if (gV[0].ring && gV[1].ring) xTaskCreatePinnedToCore(readerTask, "audio-sd", 6144, nullptr, AUDIO_TASK_PRIO - 2, nullptr, AUDIO_TASK_CORE);
-  else Serial.println("Audio: no memory for the SD voices");
+  else console::usb().println("Audio: no memory for the SD voices");
   if (gI2sOk) {
     delay(30);                                // a few blocks of silence first: no pop
     digitalWrite(pins::kDacXsmt, HIGH);

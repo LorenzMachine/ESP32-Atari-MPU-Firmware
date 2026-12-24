@@ -1,0 +1,53 @@
+#config_version=6
+# One simple mode, active during every ball: scores, lamps and sounds to
+# build on.
+mode:
+  start_events: ball_starting
+  priority: 100
+
+segment_display_player:
+  mode_base_started:
+    d_player_1:
+      text: "{players[0].score:d}"
+    d_status:
+      text: "{current_player.ball:d}"
+  player_added{number==2}:
+    d_player_2:
+      text: "{players[1].score:d}"
+  player_added{number==3}:
+    d_player_3:
+      text: "{players[2].score:d}"
+  player_added{number==4}:
+    d_player_4:
+      text: "{players[3].score:d}"
+
+variable_player:
+  s_center_lower_thumper_active: {score: 100}
+  s_lower_left_thumper_active: {score: 100}
+  s_center_right_thumper_active: {score: 100}
+  s_center_left_thumper_active: {score: 100}
+  s_left_slingshot_active: {score: 10}
+  s_right_slingshot_active: {score: 10}
+  s_left_spinner_active: {score: 100}
+  s_right_spinner_active: {score: 100}
+  s_50_point_active: {score: 50}
+  s_s_target_active: {score: 1000}
+  s_u_target_active: {score: 1000}
+  s_p_target_active: {score: 1000}
+  s_e_target_active: {score: 1000}
+  s_r_target_active: {score: 1000}
+
+light_player:
+  s_s_target_active: {l_letter_s: on}
+  s_u_target_active: {l_letter_u: on}
+  s_p_target_active: {l_letter_p: on}
+  s_e_target_active: {l_letter_e: on}
+  s_r_target_active: {l_letter_r: on}
+
+hardware_sound_player:
+  s_center_lower_thumper_active: 2
+  s_lower_left_thumper_active: 2
+  s_center_right_thumper_active: 2
+  s_center_left_thumper_active: 2
+  s_left_slingshot_active: 3
+  s_right_slingshot_active: 3

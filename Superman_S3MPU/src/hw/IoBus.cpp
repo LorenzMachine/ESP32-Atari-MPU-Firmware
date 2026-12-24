@@ -94,6 +94,8 @@ static volatile uint8_t gSwHead = 0, gSwTail = 0;
 static uint16_t gSwDrops = 0;
 static const AutoFire *volatile gAuto = nullptr;
 static volatile uint8_t gAutoActive = 0;
+static uint32_t gAutoLast[16];              // tick each coil last auto-fired (task only)
+static volatile bool gReportOpens = false;
 
 // coils
 struct CoilEntry { uint8_t coil; uint16_t ticks; };
@@ -361,7 +363,13 @@ static void scanColumn(uint8_t col, uint16_t raw16) {
     if (gCandCount[col] < HW_SWITCH_DEBOUNCE_SCANS) return;
   }
   uint8_t newlyClosed = closed & (uint8_t)~gSwNow[col];
+  uint8_t newlyOpened = gSwNow[col] & (uint8_t)~closed;
   gSwNow[col] = closed;
+  if (newlyOpened && gReportOpens) {
+    for (uint8_t row = 0; row < 6; row++) {
+      if (newlyOpened & (1 << row)) queueSwitch((uint8_t)((col * 8 + row) | kOpenedFlag));
+    }
+  }
   if (!newlyClosed) return;
 
   const AutoFire *list = gAuto;
@@ -373,7 +381,11 @@ static void scanColumn(uint8_t col, uint16_t raw16) {
     if (!gCoilsEnabled || list == nullptr) continue;
     for (uint8_t i = 0; i < active; i++) {
       if (list[i].sw == sw) {
-        if (list[i].coil >= HW_FIRST_COIL && list[i].coil <= HW_LAST_COIL) pushCoil(list[i].coil, msToTicks(list[i].ms), true);
+        uint8_t coil = list[i].coil;
+        if (coil < HW_FIRST_COIL || coil > HW_LAST_COIL) break;
+        if (list[i].recycleMs && (gTicks - gAutoLast[coil]) < msToTicks(list[i].recycleMs)) break;
+        gAutoLast[coil] = gTicks;
+        pushCoil(coil, msToTicks(list[i].ms), true);
         break;
       }
     }
@@ -667,6 +679,12 @@ void pushSwitchEvent(uint8_t sw) {
   if (sw >= 64 && sw != kTestButtonEvent) return;
   queueSwitch(sw);
 }
+void clearSwitchEvents() {
+  portENTER_CRITICAL(&gMux);
+  gSwHead = gSwTail;
+  portEXIT_CRITICAL(&gMux);
+}
+void reportOpens(bool on) { gReportOpens = on; }
 bool switchClosed(uint8_t sw) {
   if (sw >= 64) return false;
   return (gSwNow[sw >> 3] >> (sw & 7)) & 1;

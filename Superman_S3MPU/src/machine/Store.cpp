@@ -13,6 +13,9 @@ static Preferences gPrefs;
 #define SAVE_AFTER_MS   400     // quiet time after the last write
 #define SAVE_FORCE_MS   5000    // save even if writes keep coming
 void begin() {
+  static bool begun = false;             // the sketch reads the machine mode before machine::begin()
+  if (begun) return;
+  begun = true;
   memset(gData, 0xFF, sizeof(gData));
   if (gPrefs.begin("s3mpu", false)) {
     size_t len = gPrefs.getBytesLength("ee");

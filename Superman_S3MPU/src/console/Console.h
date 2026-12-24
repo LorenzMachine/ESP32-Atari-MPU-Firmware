@@ -26,6 +26,12 @@ class StringPrint : public Print {
 };
 
 void begin();
+// The USB-C port as a text output. While something else owns the port (MPF
+// mode: its binary protocol) this is the J14 UART instead, and the console
+// neither reads nor writes USB. Use it for every message printed outside
+// the game rules; never print to Serial directly from code MPF mode runs.
+Print &usb();
+void setUsbText(bool on);                     // default on
 void setHandler(Handler h);
 void poll();                                  // loop(): serial lines + web requests
 

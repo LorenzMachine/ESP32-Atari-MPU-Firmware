@@ -1,0 +1,9 @@
+#config_version=6
+# MPF's built-in tilt mode: the first tilt contact tilts, as on the original
+tilt:
+  warnings_to_tilt: 1
+  multiple_hit_window: 300ms
+  settle_time: 3s
+
+light_player:
+  tilt: {l_tilt: on}

@@ -7,6 +7,7 @@
 #include "../hw/IoBus.h"
 #include "../hw/HwConfig.h"
 #include "../audio/Audio.h"
+#include "../console/Console.h"
 
 // ------------------------------------------------------------------------
 // Display layout (VERIFY on the machine)
@@ -121,7 +122,7 @@ void update(uint32_t now) {
   store::service(now);
   watchOptionSwitches(now);
   if (io::takeOvercurrentEvent()) {
-    Serial.println(F("Coil overcurrent: the I/O board dropped the coil enable (~DISABLE low)"));
+    console::usb().println(F("Coil overcurrent: the I/O board dropped the coil enable (~DISABLE low)"));
   }
   (void)gLastStatusMs;
 }
@@ -130,6 +131,9 @@ void update(uint32_t now) {
 uint8_t nextSwitch() { return io::popSwitchEvent(); }
 void injectSwitch(uint8_t sw) { io::pushSwitchEvent(sw); }
 bool switchClosed(uint8_t sw) { return io::switchClosed(sw); }
+bool testButtonHeld() { return io::testButton(); }
+void reportSwitchOpens(bool on) { io::reportOpens(on); }
+void clearSwitchEvents() { io::clearSwitchEvents(); }
 void setAutoFire(const AutoFire *list, uint8_t count, uint8_t active) {
   static_assert(sizeof(AutoFire) == sizeof(io::AutoFire), "AutoFire layout");
   io::setAutoFire(reinterpret_cast<const io::AutoFire *>(list), count, active);

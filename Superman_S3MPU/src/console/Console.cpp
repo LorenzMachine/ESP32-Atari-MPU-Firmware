@@ -14,6 +14,21 @@ struct LineIn {
 };
 static LineIn gIn[2];
 static uint8_t gNumIn = 0;
+static volatile bool gUsbText = true;
+
+class NullPrint : public Print {
+ public:
+  size_t write(uint8_t) override { return 1; }
+};
+static NullPrint gNull;
+
+void setUsbText(bool on) { gUsbText = on; }
+
+Print &usb() {
+  if (gUsbText) return Serial;
+  if (gNumIn == 2) return *gIn[1].port;
+  return gNull;
+}
 
 // ---- web request slot
 static SemaphoreHandle_t gReqLock = nullptr;    // one web request at a time
@@ -55,6 +70,7 @@ static void run(char *line, Print &out) {
 void poll() {
   for (uint8_t i = 0; i < gNumIn; i++) {
     LineIn &in = gIn[i];
+    if (i == 0 && !gUsbText) continue;          // the port belongs to MPF
     while (in.port->available()) {
       char c = (char)in.port->read();
       if (c == '\r') continue;
@@ -87,6 +103,7 @@ static void logAppend(const char *line) {
 
 void event(const char *line) {
   for (uint8_t i = 0; i < gNumIn; i++) {
+    if (i == 0 && !gUsbText) continue;
     if (gIn[i].port == &Serial || gIn[i].port->availableForWrite() > (int)strlen(line) + 2) {
       Print *p = gIn[i].port;
       p->println(line);
